@@ -32,8 +32,12 @@ def fetch_from_source(source: dict) -> Optional[list]:
                 logger.debug(f"Using direct fetch for source: {source_name}")
                 data = fetch_direct(source)
         elif source_type == "graphql":
-            logger.debug(f"Using GraphQL fetch for source: {source_name}")
-            data = fetch_graphql(source)
+            if "discovery" in source:
+                logger.debug(f"Using two-part GraphQL fetch for source: {source_name}")
+                data = do_graphql_discovery_then_fetch(source)
+            else:
+                logger.debug(f"Using direct GraphQL fetch for source: {source_name}")
+                data = fetch_graphql(source)
         elif source_type == "rest_raw":
             logger.debug(f"Using raw fetch for source: {source_name}")
             data = fetch_raw(source)
@@ -394,3 +398,73 @@ def get_next_link(link_header: str) -> Optional[str]:
                     return url
 
     return None
+
+
+def post_graphql(url: str, query: str, variables: dict = None) -> dict:
+    """Sends a POST request to a GraphQL endpoint with the given query and variables.
+
+    Args:
+        url (str): The GraphQL endpoint URL.
+        query (str): The GraphQL query string.
+        variables (dict, optional): Variables for the GraphQL query.
+
+    Returns:
+        dict: The JSON response from the server.
+    """
+    if variables is None:
+        variables = {}
+    response = requests.post(
+        url, json={"query": query, "variables": variables}, timeout=REQUEST_TIMEOUT
+    )
+    if not response.ok:
+        raise RuntimeError(
+            f"GraphQL request failed: {response.status_code} {response.reason}"
+        )
+    body = response.json()
+    if "errors" in body:
+        raise RuntimeError(f"GraphQL errors: {body['errors']}")
+    return body
+
+
+def do_graphql_discovery_then_fetch(source: dict) -> dict:
+    """Performs discovery and fetch for a GraphQL source based on the provided config.
+
+    Args:
+        source (dict): Config for the GraphQL data source.
+
+    Returns:
+        dict: The fetched data from the GraphQL endpoint.
+    """
+    discovery_config = source.get("discovery", {})
+    fetch_config = source.get("fetch", {})
+
+    # Perform discovery
+    discovery_query = discovery_config.get("query")
+    discovery_variables = {k: v for k, v in source.get("variables", {}).items()}
+    discovery_response = post_graphql(
+        source["api_base_url"] + source["endpoint"],
+        discovery_query,
+        discovery_variables,
+    )
+
+    # Extract relevant discovery data
+    discovery_data = extract_response_data(discovery_config, discovery_response)
+
+    # Prepare fetch variables
+    key_param = fetch_config.get("key_param")
+    fetch_variables = discovery_variables.copy()
+    fetch_keys = {
+        item.get(discovery_config.get("match_key")) for item in discovery_data
+    } - {None, ""}
+
+    # Perform fetch
+    fetch_response = {}
+    fetch_query = fetch_config.get("query")
+    for key in fetch_keys:
+        fetch_variables[key_param] = [key]
+        response = post_graphql(
+            source["api_base_url"] + source["endpoint"], fetch_query, fetch_variables
+        )
+        fetch_response[key] = extract_response_data(fetch_config, response)
+
+    return {"discovery": discovery_response.get("data", {}), "fetch": fetch_response}

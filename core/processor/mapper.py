@@ -1,7 +1,7 @@
 import logging
 from typing import Optional, Callable, Any
 
-from core.processor.post_processor_registry import apply_post_processor
+from core.processor.post_processor_registry import apply_post_processors
 from utils.mapping_utils import normalize_metadata_groups, extract_first_valid_match
 from utils.match_utils import is_fuzzy_match
 
@@ -16,7 +16,8 @@ def map_matches_to_entity(
     dataset_base_url_param: str,
     repository_name: str,
     match_key: str,
-    post_processor: Optional[Callable[..., Any]] = None,
+    entity_id_key: str,
+    post_processors: Optional[list[Callable[..., Any]]] = None,
 ) -> list:
     """Maps matched external data to a single project entity.
 
@@ -28,13 +29,13 @@ def map_matches_to_entity(
         dataset_base_url_param (str): Parameter used to format dataset URL.
         repository_name (str): External data repository name.
         match_key (str): Param used to access fetched source data from response.
-        post_processor (Optional[Callable[..., Any]]): Optional post-processor function.
+        entity_id_key (str): Unique entity identifier.
+        post_processors (Optional[list[Callable[..., Any]]]): Optional post-processor functions.
 
     Returns:
         list: List of matched source data for the provided entity.
     """
     crdc_links = []
-    entity_id_key = source_config["entity_id_key"]
     entity_id = entity.get(entity_id_key, "")
 
     for metadata in normalize_metadata_groups(matched_source_data):
@@ -58,9 +59,11 @@ def map_matches_to_entity(
             "entity_id_key": entity_id_key,
         }
 
-        if post_processor:
-            metadata = apply_post_processor(post_processor, metadata, **context)
-            logger.info(f"Applied post-processor: {post_processor.__name__}")
+        if post_processors:
+            metadata = apply_post_processors(post_processors, metadata, **context)
+            logger.info(
+                f"Applied post-processors: {[pp.__name__ for pp in post_processors]}"
+            )
 
         url = dataset_base_url.format(**{dataset_base_url_param: match_id})
         crdc_links.append(
@@ -80,7 +83,8 @@ def collect_mappings(
     dataset_base_url_param: str,
     repository_name: str,
     match_key: str,
-    post_processor: Optional[Callable[..., Any]],
+    post_processors: Optional[list[Callable[..., Any]]],
+    entity_id_key: str,
 ) -> list:
     """Iterates project entities and maps relevant external data.
 
@@ -92,13 +96,13 @@ def collect_mappings(
         dataset_base_url_param (str): Parameter used to format dataset URL.
         repository_name (str): External data repository name.
         match_key (str): Param used to access fetched source data from response.
-        post_processor (Optional[Callable[..., Any]]): Optional post-processor function.
+        post_processors (Optional[list[Callable[..., Any]]]): Optional post-processor functions.
+        entity_id_key (str): Unique entity identifier.
 
     Returns:
         list: List of mappings of entities to matched external data, if applicable.
     """
     crdc_mappings = []
-    entity_id_key = source_config["entity_id_key"]
 
     for entity in entities:
         mappings = map_matches_to_entity(
@@ -109,7 +113,8 @@ def collect_mappings(
             dataset_base_url_param=dataset_base_url_param,
             repository_name=repository_name,
             match_key=match_key,
-            post_processor=post_processor,
+            post_processors=post_processors,
+            entity_id_key=entity_id_key,
         )
 
         if mappings:

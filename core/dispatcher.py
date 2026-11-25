@@ -3,7 +3,10 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from core.fetcher import fetch_from_source
 from core.processor.mapper import collect_mappings
-from core.processor.post_processor_registry import get_post_processor
+from core.processor.post_processor_registry import (
+    get_post_processors,
+    apply_post_processors,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +26,7 @@ def run_dispatcher(config: dict, parallel: bool = False) -> list:
     logger.info("Starting dispatcher run...")
     sources = config["sources"]
     entity_source_name = config.get("entity_source")
+    entity_id_key = config.get("entity_id_key")
 
     # check if in raw fetch mode
     all_raw = all(source.get("type", "").lower() == "rest_raw" for source in sources)
@@ -30,6 +34,21 @@ def run_dispatcher(config: dict, parallel: bool = False) -> list:
     logger.info("Fetching all source data...")
     fetched_data = fetch_all_parallel(sources) if parallel else fetch_all(sources)
     logger.info("Fetching complete!")
+
+    # apply post-fetch processors
+    logger.info("Applying post-fetch processors...")
+    for source in sources:
+        source_name = source.get("name", "<unknown>")
+        if fetched_data.get(source_name) is None:
+            continue
+        post_fetch = get_post_processors(
+            source.get("post_processors", {}).get("post_fetch")
+        )
+        if post_fetch:
+            logger.info(f"Applying post-fetch processors for source: {source_name}")
+            fetched_data[source_name] = apply_post_processors(
+                post_fetch, fetched_data[source_name], source_config=source
+            )
 
     # bypass entity matching if all sources are raw fetches
     if all_raw:
@@ -52,7 +71,7 @@ def run_dispatcher(config: dict, parallel: bool = False) -> list:
         logger.error(f"No data found for entity source: {entity_source_name}")
         return []
 
-    return match_all(entities, sources, fetched_data, entity_source_name)
+    return match_all(entities, sources, fetched_data, entity_source_name, entity_id_key)
 
 
 def fetch_all(sources: list) -> dict:
@@ -116,7 +135,11 @@ def fetch_all_parallel(sources: list, max_workers: int = 8) -> dict:
 
 
 def match_all(
-    entities: list, sources: list, fetched_data: dict, entity_source_name: str
+    entities: list,
+    sources: list,
+    fetched_data: dict,
+    entity_source_name: str,
+    entity_id_key: str,
 ) -> list:
     """
     Maps fetched external data from sources (excluding entity source) to matching project
@@ -127,6 +150,7 @@ def match_all(
         sources (list): List of external data source configs.
         fetched_data (dict): All data fetched from sources.
         entity_source_name (str): Name of source providing entities.
+        entity_id_key (str): Unique entity identifier.
 
     Returns:
         list: Combined list of external data mappings to project entities.
@@ -145,25 +169,50 @@ def match_all(
             logger.warning(f"No data to map for source: {name}")
             continue
 
-        post_processor = get_post_processor(source.get("post_processor"))
-
-        mappings = collect_mappings(
-            entities=entities,
-            source_config=source,
-            matched_source_data=source_data,
-            dataset_base_url=source["dataset_base_url"],
-            dataset_base_url_param=source["dataset_base_url_param"],
-            repository_name=source["name"],
-            match_key=(
-                source.get("match_key")
-                or source.get("discovery", {}).get("match_key")
-                or source.get("fetch", {}).get("match_key")
-            ),
-            post_processor=post_processor,
+        per_match = get_post_processors(
+            source.get("post_processors", {}).get("per_match", [])
         )
+        post_match = get_post_processors(
+            source.get("post_processors", {}).get("post_match", [])
+        )
+
+        if "match" in source:
+            match_config = source["match"]
+            match_values = set(match_config.get("values", []))
+            entity_field = match_config.get("entity_field")
+
+            mappings = []
+            for entity in entities:
+                entity_values = entity.get(entity_field) or []
+                if isinstance(entity_values, str):
+                    entity_values = [entity_values]
+                if match_values & set(entity_values):
+                    link = {"repository": name, "metadata": source_data}
+                    if source.get("dataset_base_url"):
+                        link["url"] = source["dataset_base_url"]
+                    mappings.append(
+                        {"entity_id": entity.get(entity_id_key), "CRDCLinks": [link]}
+                    )
+        else:
+            mappings = collect_mappings(
+                entities=entities,
+                source_config=source,
+                matched_source_data=source_data,
+                dataset_base_url=source.get("dataset_base_url"),
+                dataset_base_url_param=source.get("dataset_base_url_param"),
+                repository_name=source["name"],
+                match_key=(
+                    source.get("match_key")
+                    or source.get("discovery", {}).get("match_key")
+                    or source.get("fetch", {}).get("match_key")
+                ),
+                post_processors=per_match,
+                entity_id_key=entity_id_key,
+            )
 
         if mappings:
             logger.info(f"{len(mappings)} mappings created from source: {name}")
+            mappings = apply_post_processors(post_match, mappings)
             results.extend(mappings)
         else:
             logger.info(f"No mappings created from source: {name}")

@@ -10,6 +10,8 @@ from utils.post_processor_utils import deep_merge_additive
 
 logger = logging.getLogger(__name__)
 
+COUNT_SUFFIX = re.compile(r"\s*\(\d+\)$")
+
 
 def post_processor(fn: Callable[..., Any]):
     """Labels a function as a post-processor by setting attribute.
@@ -122,8 +124,8 @@ def aggregate_tcia_series_data(
 
 
 @post_processor
-def format_for_icdc(data: list[dict]) -> list[dict]:
-    """Formats fetched and processed data for ICDC ingestion.
+def format_image_collection_for_icdc(data: list[dict]) -> list[dict]:
+    """Formats fetched and processed image collection data for ICDC ingestion.
 
     Args:
         data (list[dict]): List of fetched and processed data dicts.
@@ -182,3 +184,89 @@ def format_for_ccdi(data: list[dict]) -> list[dict]:
         )
 
     return formatted_results
+
+
+@post_processor
+def add_disease_terms_to_icdc_studies(data: dict) -> list[dict]:
+    """Formats raw ICDC fetched data into a list of dictionaries.
+
+    Args:
+        data (dict): Raw fetched data from ICDC.
+
+    Returns:
+        list[dict]: Formatted data ready for further processing.
+    """
+    study_disease_terms = {}
+    results = []
+
+    for dx in data["diagnosis"]:
+        case = dx.get("case") or {}
+        csd = (case.get("study") or {}).get("clinical_study_designation")
+        if csd and dx.get("disease_term"):
+            study_disease_terms.setdefault(csd, set()).add(dx["disease_term"])
+
+    for study in data["studiesByProgram"]:
+        study_name = study.get("clinical_study_designation")
+        results.append(
+            {**study, "disease_terms": sorted(study_disease_terms.get(study_name, []))}
+        )
+
+    return results
+
+
+@post_processor
+def summarize_c3dc_diagnosis_counts(data: dict, source_config: dict) -> dict:
+    """Summarizes C3DC diagnosis counts for each study.
+
+    Args:
+        data (dict): Raw fetched data from C3DC.
+        source_config (dict): Source configuration containing target diagnoses.
+
+    Returns:
+        dict: Summarized diagnosis counts for each study.
+    """
+    discovery = data.get("discovery", {})
+    fetch = data.get("fetch", {})
+
+    variables = source_config.get("variables", {})
+    target_diagnoses = variables.get("diagnosis", [])
+
+    c3dc_totals = discovery.get("totals", {})
+    c3dc_studies = discovery.get("studies", [])
+
+    results = {}
+    results["studies"] = []
+    results["totals"] = {
+        "matching_study_count": c3dc_totals.get("numberOfStudies"),
+        "matching_participant_count": c3dc_totals.get("numberOfParticipants"),
+        "matching_sample_count": c3dc_totals.get("numberOfSamples"),
+        "matching_file_count": c3dc_totals.get("numberOfFiles"),
+    }
+
+    for study in c3dc_studies:
+        study_diagnoses = study.get("diagnosis", [])
+        dbgap_accession = study.get("dbgap_accession")
+        filtered_diagnoses = [
+            name
+            for diag in study_diagnoses
+            if (name := COUNT_SUFFIX.sub("", diag)) in target_diagnoses
+        ]
+
+        per_study_counts = fetch.get(dbgap_accession, {})
+
+        results["studies"].append(
+            {
+                "study_id": study.get("study_id"),
+                "study_name": study.get("study_name"),
+                "dbgap_accession": study.get("dbgap_accession"),
+                "total_participant_count": study.get("num_of_participants"),
+                "matching_participant_count": per_study_counts.get(
+                    "numberOfParticipants"
+                ),
+                "matching_sample_count": per_study_counts.get("numberOfSamples"),
+                "matching_file_count": per_study_counts.get("numberOfFiles"),
+                "matching_diagnoses": filtered_diagnoses,
+            }
+        )
+
+    return results

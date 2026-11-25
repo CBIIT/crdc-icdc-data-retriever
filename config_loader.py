@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 ENV_VAR_PATTERN = re.compile(r"\$\{([^}:\s]+)(?::-(.*?)?)?\}")
-VALID_POST_PROCESSOR_STAGES = ("per_match", "post_match")
+VALID_POST_PROCESSOR_STAGES = ("per_match", "post_fetch", "post_match")
 
 
 class ConfigHandler:
@@ -67,6 +67,11 @@ class ConfigHandler:
             st == "rest_raw" for st in source_types
         ):
             raise ValueError("Missing 'entity_source' key in config")
+
+        if "entity_source" in self.config and "entity_id_key" not in self.config:
+            raise ValueError(
+                "Missing 'entity_id_key' for the specified 'entity_source'"
+            )
 
         ConfigHandler._require_dict_block(self.config, "output", "config")
         ConfigHandler._validate_output_config(self.config["output"])
@@ -201,9 +206,6 @@ class ConfigHandler:
         source_type = source.get("type", "").lower()
         required_base_keys = ["name", "type", "api_base_url"]
 
-        if source_type != "rest_raw":
-            required_base_keys.append("entity_id_key")
-
         for key in required_base_keys:
             if key not in source:
                 raise ValueError(f"Missing required source key: {key}")
@@ -220,25 +222,38 @@ class ConfigHandler:
                 raise ValueError("Source must define either 'endpoint' or 'discovery'")
 
         if source_type == "graphql":
-            if "query" not in source:
-                raise ValueError("'graphql' sources must have a valid 'query'")
+            if "endpoint" not in source:
+                raise ValueError(
+                    f"Source '{source_name}': 'graphql' sources must define an 'endpoint'"
+                )
+            if "discovery" not in source and "query" not in source:
+                raise ValueError(
+                    f"Source '{source_name}': 'graphql' sources must define a 'query' or 'discovery'/'fetch' queries"
+                )
 
         if "discovery" in source and source_type != "rest_raw":
             discovery = source["discovery"]
             fetch = source.get("fetch", {})
-            if not all(
-                key in discovery for key in ("endpoint", "match_key", "filter_prefix")
-            ):
+            if source_type == "graphql":
+                required_discovery_keys = ("query", "response_data_key", "match_key")
+                required_fetch_keys = ("query", "key_param")
+            else:
+                required_discovery_keys = ("endpoint", "match_key", "filter_prefix")
+                required_fetch_keys = ("endpoint_template", "key_param")
+
+            missing = [key for key in required_discovery_keys if key not in discovery]
+            if missing:
                 raise ValueError(
-                    "'discovery' property requires defined 'endpoint', 'match_key' and 'filter_prefix'"
+                    f"Source '{source_name}': 'discovery' is missing required key(s): {missing}"
                 )
             if not fetch:
                 raise ValueError(
-                    "source using 'discovery' must define a 'fetch' section with 'endpoint_template' and 'key_param'"
+                    f"Source '{source_name}': sources using 'discovery' must define a 'fetch' section with {list(required_fetch_keys)}"
                 )
-            if not all(key in fetch for key in ("endpoint_template", "key_param")):
+            missing = [key for key in required_fetch_keys if key not in fetch]
+            if missing:
                 raise ValueError(
-                    "'fetch' property requires defined 'endpoint_template' and 'key_param'"
+                    f"Source '{source_name}': 'fetch' is missing required key(s): {missing}"
                 )
 
         if "post_processor" in source:

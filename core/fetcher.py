@@ -235,7 +235,8 @@ def do_discovery_then_fetch(source: dict) -> list:
     """
     discovery = source["discovery"]
     match_key = discovery["match_key"]
-    filter_prefix = discovery["filter_prefix"]
+    # "" matches everything, since every string starts with ""
+    filter_prefix = discovery.get("filter_prefix") or ""
     api_base_url = source["api_base_url"]
     discovery_url = f"{api_base_url}{discovery['endpoint']}"
 

@@ -235,7 +235,7 @@ class ConfigHandler:
                 required_discovery_keys = ("query", "response_data_key", "match_key")
                 required_fetch_keys = ("query", "key_param")
             else:
-                required_discovery_keys = ("endpoint", "match_key", "filter_prefix")
+                required_discovery_keys = ("endpoint", "match_key")
                 required_fetch_keys = ("endpoint_template", "key_param")
 
             missing = [key for key in required_discovery_keys if key not in discovery]

@@ -10,7 +10,6 @@ logger = logging.getLogger(__name__)
 
 def map_matches_to_entity(
     entity: dict,
-    source_config: dict,
     matched_source_data: list,
     dataset_base_url: str,
     dataset_base_url_param: str,
@@ -23,14 +22,14 @@ def map_matches_to_entity(
 
     Args:
         entity (dict): A single entity of a project.
-        source_config (dict): Config dict for external data source.
-        matched_source_data (list): Source data matched to an entity.
+        matched_source_data (list): Fetched source data to match against the entity.
         dataset_base_url (str): External dataset base URL.
         dataset_base_url_param (str): Parameter used to format dataset URL.
         repository_name (str): External data repository name.
-        match_key (str): Param used to access fetched source data from response.
-        entity_id_key (str): Unique entity identifier.
-        post_processors (Optional[list[Callable[..., Any]]]): Optional post-processor functions.
+        match_key (str): Source metadata key whose value is fuzzy-matched to the entity ID.
+        entity_id_key (str): Entity field holding the entity's unique ID.
+        post_processors (Optional[list[Callable[..., Any]]]): 'per_match' post-processors
+            applied to each matched metadata group.
 
     Returns:
         list: List of matched source data for the provided entity.
@@ -77,7 +76,6 @@ def map_matches_to_entity(
 
 def collect_mappings(
     entities: list[dict],
-    source_config: dict,
     matched_source_data: list,
     dataset_base_url: str,
     dataset_base_url_param: str,
@@ -90,14 +88,14 @@ def collect_mappings(
 
     Args:
         entities (list[dict]): List of entities of a project.
-        source_config (dict): Config dict for external data source.
-        matched_source_data (list): Source data matched to project entities.
+        matched_source_data (list): Fetched source data to match against entities.
         dataset_base_url (str): External dataset base URL.
         dataset_base_url_param (str): Parameter used to format dataset URL.
         repository_name (str): External data repository name.
-        match_key (str): Param used to access fetched source data from response.
-        post_processors (Optional[list[Callable[..., Any]]]): Optional post-processor functions.
-        entity_id_key (str): Unique entity identifier.
+        match_key (str): Source metadata key whose value is fuzzy-matched to the entity ID.
+        post_processors (Optional[list[Callable[..., Any]]]): 'per_match' post-processors
+            applied to each matched metadata group.
+        entity_id_key (str): Entity field holding each entity's unique ID.
 
     Returns:
         list: List of mappings of entities to matched external data, if applicable.
@@ -107,7 +105,6 @@ def collect_mappings(
     for entity in entities:
         mappings = map_matches_to_entity(
             entity=entity,
-            source_config=source_config,
             matched_source_data=matched_source_data,
             dataset_base_url=dataset_base_url,
             dataset_base_url_param=dataset_base_url_param,

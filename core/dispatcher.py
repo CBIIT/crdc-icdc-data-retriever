@@ -13,8 +13,8 @@ logger = logging.getLogger(__name__)
 
 def run_dispatcher(config: dict, parallel: bool = False) -> list:
     """
-    Coordinates data retrieval from config sources and maps results to project
-    entities.
+    Coordinates data retrieval from config sources, applies 'post_fetch'
+    post-processors, and maps results to project entities.
 
     Args:
         config (dict): Config dict.
@@ -143,14 +143,15 @@ def match_all(
 ) -> list:
     """
     Maps fetched external data from sources (excluding entity source) to matching project
-    entities using configured match keys and optional post-processors.
+    entities, using a source's 'match' rule if defined or fuzzy matching on its match key
+    otherwise, and applies 'per_match'/'post_match' post-processors.
 
     Args:
         entities (list): List of project entities to match against.
         sources (list): List of external data source configs.
         fetched_data (dict): All data fetched from sources.
         entity_source_name (str): Name of source providing entities.
-        entity_id_key (str): Unique entity identifier.
+        entity_id_key (str): Entity field holding each entity's unique ID.
 
     Returns:
         list: Combined list of external data mappings to project entities.
@@ -196,7 +197,6 @@ def match_all(
         else:
             mappings = collect_mappings(
                 entities=entities,
-                source_config=source,
                 matched_source_data=source_data,
                 dataset_base_url=source.get("dataset_base_url"),
                 dataset_base_url_param=source.get("dataset_base_url_param"),

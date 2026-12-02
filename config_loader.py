@@ -4,10 +4,7 @@ import re
 
 import yaml
 
-from core.processor.post_processor_registry import (
-    get_post_processors,
-    POST_PROCESSOR_MAP,
-)
+from core.processor.post_processor_registry import get_post_processors
 
 logger = logging.getLogger(__name__)
 
@@ -258,14 +255,14 @@ class ConfigHandler:
 
         if "post_processor" in source:
             raise ValueError(
-                f"Source '{source_name}': 'post_processor' key is deprecated; use 'post_processors' with 'per_match'/'post_match'"
+                f"Source '{source_name}': 'post_processor' key is deprecated; use 'post_processors' with {list(VALID_POST_PROCESSOR_STAGES)}"
             )
 
         if "post_processors" in source:
             post_processors = source["post_processors"]
             if not isinstance(post_processors, dict):
                 raise ValueError(
-                    f"Source '{source_name}': 'post_processors' must be a dictionary with 'per_match' and/or 'post_match' keys"
+                    f"Source '{source_name}': 'post_processors' must be a dictionary with stage keys {list(VALID_POST_PROCESSOR_STAGES)}"
                 )
             unknown_pp_keys = set(post_processors) - set(VALID_POST_PROCESSOR_STAGES)
             if unknown_pp_keys:

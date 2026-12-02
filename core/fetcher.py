@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 REQUEST_TIMEOUT = (5, 30)  # (connect_timeout, read_timeout)
 
 
-def fetch_from_source(source: dict) -> Optional[list]:
+def fetch_from_source(source: dict) -> Optional[Union[list, dict]]:
     """Routes external data source fetching to appropriate fetching function
     based on source config.
 
@@ -16,7 +16,7 @@ def fetch_from_source(source: dict) -> Optional[list]:
         source (dict): Config for external data source.
 
     Returns:
-        Optional[list]: Data fetched from the source, or None if no data was retrieved.
+        Optional[Union[list, dict]]: Data fetched from the source, or None if the fetch failed.
     """
     source_name = source.get("name", "")
     source_type = source.get("type", "").lower()
@@ -304,14 +304,14 @@ def do_discovery_then_fetch(source: dict) -> list:
         ) from e
 
 
-def fetch_graphql(source: dict) -> list:
+def fetch_graphql(source: dict) -> Union[list, dict]:
     """Performs data fetch from a GraphQL endpoint via a POST request.
 
     Args:
         source (dict): Config for external data source.
 
     Returns:
-        list: Data fetched from the GraphQL source.
+        Union[list, dict]: Data fetched from the GraphQL source.
 
     Raises:
         RuntimeError: If the GraphQL query fails or returns an error.
@@ -354,7 +354,8 @@ def extract_response_data(source: dict, response_json: dict) -> Union[list, dict
     provided in source config.
 
     Args:
-        source (dict): Config for external data source.
+        source (dict): Config block with an optional 'response_data_key' (a source,
+            'discovery', or 'fetch' config).
         response_json (dict): JSON object returned from data fetch.
 
     Returns:
@@ -410,6 +411,9 @@ def post_graphql(url: str, query: str, variables: dict = None) -> dict:
 
     Returns:
         dict: The JSON response from the server.
+
+    Raises:
+        RuntimeError: If the request fails or the response contains GraphQL errors.
     """
     if variables is None:
         variables = {}
@@ -427,13 +431,15 @@ def post_graphql(url: str, query: str, variables: dict = None) -> dict:
 
 
 def do_graphql_discovery_then_fetch(source: dict) -> dict:
-    """Performs discovery and fetch for a GraphQL source based on the provided config.
+    """Performs a two-step GraphQL fetch: a discovery query whose results provide
+    the values ('match_key') for one fetch query per value ('key_param').
 
     Args:
         source (dict): Config for the GraphQL data source.
 
     Returns:
-        dict: The fetched data from the GraphQL endpoint.
+        dict: {"discovery": discovery response data, "fetch": fetch results keyed
+        by each discovered value}.
     """
     discovery_config = source.get("discovery", {})
     fetch_config = source.get("fetch", {})

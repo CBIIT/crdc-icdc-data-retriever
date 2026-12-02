@@ -188,13 +188,13 @@ def format_for_ccdi(data: list[dict]) -> list[dict]:
 
 @post_processor
 def add_disease_terms_to_icdc_studies(data: dict) -> list[dict]:
-    """Formats raw ICDC fetched data into a list of dictionaries.
+    """Adds each ICDC study's unique diagnosis disease terms to the study record.
 
     Args:
-        data (dict): Raw fetched data from ICDC.
+        data (dict): ICDC response data containing 'studiesByProgram' and 'diagnosis'.
 
     Returns:
-        list[dict]: Formatted data ready for further processing.
+        list[dict]: All studies, each with a sorted 'disease_terms' list.
     """
     study_disease_terms = {}
     results = []
@@ -216,14 +216,15 @@ def add_disease_terms_to_icdc_studies(data: dict) -> list[dict]:
 
 @post_processor
 def summarize_c3dc_diagnosis_counts(data: dict, source_config: dict) -> dict:
-    """Summarizes C3DC diagnosis counts for each study.
+    """Builds C3DC-wide totals and per-study counts for the source's target diagnoses.
 
     Args:
-        data (dict): Raw fetched data from C3DC.
-        source_config (dict): Source configuration containing target diagnoses.
+        data (dict): C3DC discovery/fetch results ({"discovery": ..., "fetch": ...}).
+        source_config (dict): Source config; provides 'variables.diagnosis' (target
+            diagnoses) and 'label' (cancer type).
 
     Returns:
-        dict: Summarized diagnosis counts for each study.
+        dict: {"cancer_type", "totals", "studies"} summary of matching counts.
     """
     discovery = data.get("discovery", {})
     fetch = data.get("fetch", {})
@@ -236,6 +237,7 @@ def summarize_c3dc_diagnosis_counts(data: dict, source_config: dict) -> dict:
 
     results = {}
     results["studies"] = []
+    results["cancer_type"] = source_config.get("label")
     results["totals"] = {
         "matching_study_count": c3dc_totals.get("numberOfStudies"),
         "matching_participant_count": c3dc_totals.get("numberOfParticipants"),
@@ -259,14 +261,42 @@ def summarize_c3dc_diagnosis_counts(data: dict, source_config: dict) -> dict:
                 "study_id": study.get("study_id"),
                 "study_name": study.get("study_name"),
                 "dbgap_accession": study.get("dbgap_accession"),
-                "total_participant_count": study.get("num_of_participants"),
+                "total_participant_count": int(study.get("num_of_participants")),
                 "matching_participant_count": per_study_counts.get(
                     "numberOfParticipants"
                 ),
                 "matching_sample_count": per_study_counts.get("numberOfSamples"),
                 "matching_file_count": per_study_counts.get("numberOfFiles"),
-                "matching_diagnoses": filtered_diagnoses,
+                "matching_diagnoses": sorted(filtered_diagnoses),
             }
         )
 
     return results
+
+
+@post_processor
+def format_c3dc_data_for_icdc(data: list[dict]) -> list[dict]:
+    """Formats C3DC mappings for ICDC ingestion.
+
+    Args:
+        data (list[dict]): List of {"entity_id", "CRDCLinks"} mappings.
+
+    Returns:
+        list[dict]: Formatted data ready for ICDC ingestion.
+    """
+    formatted_results = []
+
+    for document in data:
+        external_dataset = {}
+
+        now_utc = datetime.now(timezone.utc)
+        external_dataset["timestamp"] = now_utc.isoformat(
+            timespec="milliseconds"
+        ).replace("+00:00", "Z")
+
+        external_dataset["clinical_study_designation"] = document.get("entity_id")
+        external_dataset["CRDCLinks"] = document.get("CRDCLinks", [])
+
+        formatted_results.append(external_dataset)
+
+    return formatted_results

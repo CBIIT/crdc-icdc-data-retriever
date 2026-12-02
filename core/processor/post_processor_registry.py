@@ -18,6 +18,9 @@ def get_post_processors(names: str | list | None) -> list[Callable[..., Any]]:
 
     Returns:
         list[Callable[..., Any]]: A list of corresponding post-processor functions.
+
+    Raises:
+        ValueError: If a name is not a registered post-processor.
     """
     if names is None:
         names = []
@@ -37,12 +40,13 @@ def get_post_processors(names: str | list | None) -> list[Callable[..., Any]]:
 def apply_post_processors(
     fns: list[Callable[..., Any]], data: Any, **kwargs: Any
 ) -> Any:
-    """Applies post-processor functions to supplied metadata.
+    """Applies post-processor functions in order, passing each result to the next.
 
     Args:
         fns (list[Callable[..., Any]]): List of post-processor functions.
         data (Any): Data undergoing post-processing.
-        kwargs (dict): Additional post-processor kwargs.
+        kwargs (Any): Context passed only to post-processors whose signature accepts it.
+
     Returns:
         Any: The result of the last post-processor function call.
     """

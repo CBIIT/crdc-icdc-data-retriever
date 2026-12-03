@@ -52,9 +52,7 @@ def test_fetch_all_parallel(mock_fetch):
 
 
 @patch("core.dispatcher.collect_mappings")
-@patch("core.dispatcher.get_post_processor")
-def test_match_all(mock_get_pp, mock_collect):
-    mock_get_pp.return_value = None
+def test_match_all(mock_collect):
     mock_collect.return_value = [
         {
             "entity_id": "test_entity",
@@ -63,7 +61,7 @@ def test_match_all(mock_get_pp, mock_collect):
     ]
     from core.dispatcher import match_all
 
-    result = match_all(ENTITIES, SOURCE_CONFIG, FETCHED_DATA, "source_A")
+    result = match_all(ENTITIES, SOURCE_CONFIG, FETCHED_DATA, "source_A", "id")
     assert isinstance(result, list)
     assert result[0]["entity_id"] == "test_entity"
 

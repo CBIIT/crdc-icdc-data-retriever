@@ -12,12 +12,12 @@ def valid_config():
     return {
         "project": "TEST_PROJECT",
         "entity_source": "source_A",
+        "entity_id_key": "id",
         "sources": [
             {
                 "name": "source1",
                 "type": "graphql",
                 "api_base_url": "https://mock-api.gov",
-                "entity_id_key": "id",
                 "endpoint": "/graphql",
                 "query": "{ testQuery }",
             }
@@ -34,6 +34,7 @@ def yaml_with_env_var():
     return """
     project: ${PROJECT_NAME:-TestProject}
     entity_source: source_A
+    entity_id_key: mock_id_key
     output:
       destination: opensearch
       config:
@@ -43,7 +44,6 @@ def yaml_with_env_var():
       - name: source1
         type: graphql
         api_base_url: http://mock-api.com
-        entity_id_key: mock_id_key
         endpoint: /graphql
         query: "{ testQuery }"
     """

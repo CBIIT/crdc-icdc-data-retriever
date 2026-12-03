@@ -275,7 +275,7 @@ def summarize_c3dc_diagnosis_counts(data: dict, source_config: dict) -> dict:
 
 
 @post_processor
-def format_c3dc_data_for_icdc(data: list[dict]) -> list[dict]:
+def format_mappings_for_icdc(data: list[dict]) -> list[dict]:
     """Formats C3DC mappings for ICDC ingestion.
 
     Args:

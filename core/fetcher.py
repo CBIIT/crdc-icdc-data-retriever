@@ -235,7 +235,6 @@ def do_discovery_then_fetch(source: dict) -> list:
     """
     discovery = source["discovery"]
     match_key = discovery["match_key"]
-    # "" matches everything, since every string starts with ""
     filter_prefix = discovery.get("filter_prefix") or ""
     api_base_url = source["api_base_url"]
     discovery_url = f"{api_base_url}{discovery['endpoint']}"
@@ -251,9 +250,12 @@ def do_discovery_then_fetch(source: dict) -> list:
                 f"Fetch failed: {discovery_res.status_code} {discovery_res.reason}"
             )
         discovery_data = extract_response_data(source, discovery_res.json())
-        logger.debug(
-            f"Filtering fetched data for prefix '{filter_prefix}' on key '{match_key}'"
-        )
+
+        if filter_prefix:
+            logger.debug(
+                f"Filtering fetched data for prefix '{filter_prefix}' on key '{match_key}'"
+            )
+
         filtered_discovery_data = [
             item[match_key]
             for item in discovery_data

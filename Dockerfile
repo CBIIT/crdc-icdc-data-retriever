@@ -5,7 +5,11 @@ WORKDIR /usr/src/app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY main.py config_loader.py ./
+COPY core/ core/
+COPY utils/ utils/
+COPY config/ config/
+
 ENV CONFIG_FILE=config/icdc.yaml
 ENV PYTHONUNBUFFERED=1
 

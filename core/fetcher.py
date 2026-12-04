@@ -50,8 +50,14 @@ def fetch_from_source(source: dict) -> Optional[Union[list, dict]]:
         if data is None or data == []:
             logger.warning(f"No data returned from source: {source_name}")
         else:
+            if isinstance(data, list):
+                summary = f"items: {len(data)}"
+            elif isinstance(data, dict):
+                summary = f"keys: {sorted(data)}"
+            else:
+                summary = f"type: {type(data).__name__}"
             logger.info(
-                f"Successfully fetched data from source: {source_name} (records: {len(data) if isinstance(data, list) else 'n/a'})"
+                f"Successfully fetched data from source: {source_name} ({summary})"
             )
 
         # associate source name with fetched data
@@ -86,7 +92,7 @@ def fetch_direct(source: dict) -> list:
     """
     source_name = source.get("name", "<unknown>")
 
-    logger.info(f"Starting direct fetch for source: {source_name}")
+    logger.debug(f"Starting direct fetch for source: {source_name}")
 
     try:
         source_url = f"{source['api_base_url']}{source['endpoint']}"
@@ -116,7 +122,7 @@ def fetch_direct(source: dict) -> list:
                 if item.get(match_key, "").startswith(filter_prefix)
             ]
         record_count = len(data) if isinstance(data, list) else 1
-        logger.info(f"Fetched {record_count} records from source: {source_name}")
+        logger.debug(f"Fetched {record_count} records from source: {source_name}")
         return data
     except requests.exceptions.Timeout as e:
         logger.warning(
@@ -150,7 +156,7 @@ def fetch_raw(source: dict) -> list:
         RuntimeError: If the request fails (non-timeout) or response is invalid.
     """
     source_name = source.get("name", "")
-    logger.info(f"Starting raw fetch for source: {source_name}")
+    logger.debug(f"Starting raw fetch for source: {source_name}")
 
     all_data = []
     page = 1
@@ -205,7 +211,7 @@ def fetch_raw(source: dict) -> list:
             page += 1
             source_url = next_url
 
-        logger.info(f"Fetched {len(all_data)} records from source: {source_name}")
+        logger.debug(f"Fetched {len(all_data)} records from source: {source_name}")
         return all_data
     except requests.exceptions.Timeout as e:
         logger.warning(
@@ -288,8 +294,8 @@ def do_discovery_then_fetch(source: dict) -> list:
                     f"Request timed out for source {source['name']} (url={fetch_url})"
                 )
                 continue
-        logger.info(
-            f"Fetched {len(fetch_data)} batches of data from source: {source['name']}"
+        logger.debug(
+            f"Fetched data for {len(fetch_data)} of {len(filtered_discovery_data)} discovered values from source: {source['name']}"
         )
         return fetch_data
     except requests.exceptions.Timeout as e:
@@ -319,36 +325,21 @@ def fetch_graphql(source: dict) -> Union[list, dict]:
     Raises:
         RuntimeError: If the GraphQL query fails or returns an error.
     """
-    logger.info(f"Starting GraphQL fetch for source: {source['name']}")
+    source_name = source["name"]
+    source_url = f"{source['api_base_url']}{source['endpoint']}"
+    logger.debug(f"Starting GraphQL fetch for source: {source_name} (url={source_url})")
 
     try:
-        source_url = f"{source['api_base_url']}{source['endpoint']}"
-        logger.debug(f"GraphQL fetch URL: {source_url}")
-        response = requests.post(
-            url=source_url, json={"query": source["query"]}, timeout=REQUEST_TIMEOUT
-        )
-        if not response.ok:
-            logger.error(
-                f"GraphQL fetch failed for {source_url}: {response.status_code} {response.reason}"
-            )
-            raise RuntimeError(
-                f"GraphQL fetch failed: {response.status_code} {response.reason}"
-            )
-        data = response.json()
-        logger.info(f"GraphQL fetch successful for source: {source['name']}")
+        data = post_graphql(source_url, source["query"], source.get("variables"))
         return extract_response_data(source, data)
-    except requests.exceptions.Timeout as e:
-        logger.warning(
-            f"Request timed out for source {source['name']} (url={source_url})"
-        )
+    except requests.exceptions.Timeout:
+        logger.warning(f"Request timed out for source {source_name} (url={source_url})")
         return []
     except requests.exceptions.RequestException as e:
-        logger.error(f"RequestException for source {source['name']}: {e}")
-        raise RuntimeError(f"Request failed for source {source['name']}: {e}") from e
+        raise RuntimeError(f"Request failed for source {source_name}: {e}") from e
     except ValueError as e:
-        logger.error(f"Invalid JSON response for source {source['name']}: {e}")
         raise RuntimeError(
-            f"Invalid JSON response for source {source['name']}: {e}"
+            f"Invalid JSON response for source {source_name}: {e}"
         ) from e
 
 
@@ -444,36 +435,41 @@ def do_graphql_discovery_then_fetch(source: dict) -> dict:
         dict: {"discovery": discovery response data, "fetch": fetch results keyed
         by each discovered value}.
     """
+    source_name = source.get("name", "<unknown>")
+    url = source["api_base_url"] + source["endpoint"]
     discovery_config = source.get("discovery", {})
     fetch_config = source.get("fetch", {})
-
-    # Perform discovery
-    discovery_query = discovery_config.get("query")
-    discovery_variables = {k: v for k, v in source.get("variables", {}).items()}
-    discovery_response = post_graphql(
-        source["api_base_url"] + source["endpoint"],
-        discovery_query,
-        discovery_variables,
-    )
-
-    # Extract relevant discovery data
-    discovery_data = extract_response_data(discovery_config, discovery_response)
-
-    # Prepare fetch variables
+    match_key = discovery_config.get("match_key")
     key_param = fetch_config.get("key_param")
-    fetch_variables = discovery_variables.copy()
-    fetch_keys = {
-        item.get(discovery_config.get("match_key")) for item in discovery_data
-    } - {None, ""}
 
-    # Perform fetch
+    discovery_variables = dict(source.get("variables", {}))
+    try:
+        discovery_response = post_graphql(
+            url, discovery_config.get("query"), discovery_variables
+        )
+    except (RuntimeError, requests.exceptions.RequestException, ValueError) as e:
+        raise RuntimeError(f"Discovery query failed: {e}") from e
+
+    discovery_data = extract_response_data(discovery_config, discovery_response)
+    fetch_keys = {item.get(match_key) for item in discovery_data} - {None, ""}
+    if fetch_keys:
+        logger.info(
+            f"Discovered {len(fetch_keys)} unique '{match_key}' values for source: {source_name}"
+        )
+    else:
+        logger.warning(
+            f"Discovery returned no '{match_key}' values for source: {source_name}"
+        )
+
+    fetch_variables = discovery_variables.copy()
     fetch_response = {}
-    fetch_query = fetch_config.get("query")
     for key in fetch_keys:
         fetch_variables[key_param] = [key]
-        response = post_graphql(
-            source["api_base_url"] + source["endpoint"], fetch_query, fetch_variables
-        )
+        logger.debug(f"Fetching {key_param}={key} for source: {source_name}")
+        try:
+            response = post_graphql(url, fetch_config.get("query"), fetch_variables)
+        except (RuntimeError, requests.exceptions.RequestException, ValueError) as e:
+            raise RuntimeError(f"Fetch query failed for {key_param}={key}: {e}") from e
         fetch_response[key] = extract_response_data(fetch_config, response)
 
     return {"discovery": discovery_response.get("data", {}), "fetch": fetch_response}

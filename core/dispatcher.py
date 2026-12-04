@@ -36,7 +36,6 @@ def run_dispatcher(config: dict, parallel: bool = False) -> list:
     logger.info("Fetching complete!")
 
     # apply post-fetch processors
-    logger.info("Applying post-fetch processors...")
     for source in sources:
         source_name = source.get("name", "<unknown>")
         if fetched_data.get(source_name) is None:
@@ -90,10 +89,6 @@ def fetch_all(sources: list) -> dict:
         name = source.get("name", "<unknown>")
         try:
             results[name] = fetch_from_source(source)
-            if results[name]:
-                logger.info(f"Fetched data from source: {name}")
-            else:
-                logger.warning(f"No data returned from source: {name}")
         except Exception as e:
             logger.error(f"Failed to fetch from source '{name}': {e}")
             results[name] = None
@@ -126,7 +121,6 @@ def fetch_all_parallel(sources: list, max_workers: int = 8) -> dict:
         name = source.get("name", "<unknown>")
         try:
             results[name] = future.result()
-            logger.info(f"Fetched data from source: {name}")
         except Exception as e:
             logger.error(f"Parallel fetch failed for source '{name}': {e}")
             results[name] = None
@@ -188,11 +182,13 @@ def match_all(
                 if isinstance(entity_values, str):
                     entity_values = [entity_values]
                 if match_values & set(entity_values):
+                    entity_id = entity.get(entity_id_key)
                     link = {"repository": name, "metadata": source_data}
                     if source.get("dataset_base_url"):
                         link["url"] = source["dataset_base_url"]
-                    mappings.append(
-                        {"entity_id": entity.get(entity_id_key), "CRDCLinks": [link]}
+                    mappings.append({"entity_id": entity_id, "CRDCLinks": [link]})
+                    logger.debug(
+                        f"Matched entity '{entity_id}' on '{entity_field}' for source: {name}"
                     )
         else:
             mappings = collect_mappings(
@@ -212,6 +208,8 @@ def match_all(
 
         if mappings:
             logger.info(f"{len(mappings)} mappings created from source: {name}")
+            if post_match:
+                logger.info(f"Applying post-match processors for source: {name}")
             mappings = apply_post_processors(post_match, mappings)
             results.extend(mappings)
         else:

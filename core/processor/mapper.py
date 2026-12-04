@@ -60,7 +60,7 @@ def map_matches_to_entity(
 
         if post_processors:
             metadata = apply_post_processors(post_processors, metadata, **context)
-            logger.info(
+            logger.debug(
                 f"Applied post-processors: {[pp.__name__ for pp in post_processors]}"
             )
 
@@ -122,7 +122,7 @@ def collect_mappings(
                     "CRDCLinks": mappings,
                 }
             )
-            logger.info(f"Mapped {len(mappings)} collections to entity '{entity_id}'")
+            logger.info(f"Mapped {len(mappings)} link(s) to entity '{entity_id}'")
         else:
             logger.debug(
                 f"No mappings found for entity '{entity.get(entity_id_key, '<unknown>')}'"

@@ -1,5 +1,6 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import deepcopy
 
 from core.fetcher import fetch_from_source
 from core.processor.mapper import collect_mappings
@@ -183,7 +184,15 @@ def match_all(
                     entity_values = [entity_values]
                 if match_values & set(entity_values):
                     entity_id = entity.get(entity_id_key)
-                    link = {"repository": name, "metadata": source_data}
+                    metadata = source_data
+                    if per_match:
+                        metadata = apply_post_processors(
+                            per_match,
+                            deepcopy(source_data),
+                            entity=entity,
+                            entity_id_key=entity_id_key,
+                        )
+                    link = {"repository": name, "metadata": metadata}
                     if source.get("dataset_base_url"):
                         link["url"] = source["dataset_base_url"]
                     mappings.append({"entity_id": entity_id, "CRDCLinks": [link]})

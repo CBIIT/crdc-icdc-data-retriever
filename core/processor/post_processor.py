@@ -69,14 +69,14 @@ def clean_idc_metadata(metadata_list: list[dict]) -> list[dict]:
 
 @post_processor
 def aggregate_tcia_series_data(
-    data: list, entity: dict, collection_id: str, entity_id_key: str
+    data: list, entity: dict, match_id: str, entity_id_key: str
 ) -> dict:
     """Aggregates TCIA metadata fields for a given entity.
 
     Args:
         data (list[dict]): Array of TCIA metadata dicts.
         entity (dict): Entity record being processed.
-        collection_id (str): ID of TCIA data collection.
+        match_id (str): ID of TCIA data collection.
         entity_id_key (str): Key used to identify entity in project metadata.
 
     Returns:
@@ -101,7 +101,7 @@ def aggregate_tcia_series_data(
         unique_bodyparts.add(item["BodyPartExamined"])
 
     result = {
-        "Collection": collection_id,
+        "Collection": match_id,
         "Aggregate_PatientID": len(total_patients),
         "Aggregate_Modality": list(unique_modalities),
         "Aggregate_BodyPartExamined": list(unique_bodyparts),
@@ -115,7 +115,7 @@ def aggregate_tcia_series_data(
         logger.info(f"Additional TCIA data for {entity_id} entity added to totals.")
 
     logger.info(
-        f"Completed aggregation of TCIA series data for collection '{collection_id}': "
+        f"Completed aggregation of TCIA series data for collection '{match_id}': "
         f"{result['Aggregate_PatientID']} patients, {result['Aggregate_ImageCount']} images, "
         f"modalities: {sorted(result['Aggregate_Modality'])}, body parts: {sorted(result['Aggregate_BodyPartExamined'])}"
     )

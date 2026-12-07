@@ -54,7 +54,7 @@ def map_matches_to_entity(
         )
         context = {
             "entity": entity,
-            "collection_id": match_id,
+            "match_id": match_id,
             "entity_id_key": entity_id_key,
         }
 

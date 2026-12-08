@@ -124,7 +124,7 @@ def fetch_direct(source: dict) -> list:
         record_count = len(data) if isinstance(data, list) else 1
         logger.debug(f"Fetched {record_count} records from source: {source_name}")
         return data
-    except requests.exceptions.Timeout as e:
+    except requests.exceptions.Timeout:
         logger.warning(
             f"Request timed out for source {source['name']} (url={source_url})"
         )
@@ -213,7 +213,7 @@ def fetch_raw(source: dict) -> list:
 
         logger.debug(f"Fetched {len(all_data)} records from source: {source_name}")
         return all_data
-    except requests.exceptions.Timeout as e:
+    except requests.exceptions.Timeout:
         logger.warning(
             f"Request timed out for source {source_name} (url={source_url}); "
             f"returning {len(all_data)} records fetched so far."
@@ -289,7 +289,7 @@ def do_discovery_then_fetch(source: dict) -> list:
                     f"Successfully fetched data for match '{match}' from URL: {fetch_url}"
                 )
                 fetch_data.append(data)
-            except requests.exceptions.Timeout as e:
+            except requests.exceptions.Timeout:
                 logger.warning(
                     f"Request timed out for source {source['name']} (url={fetch_url})"
                 )
@@ -298,7 +298,7 @@ def do_discovery_then_fetch(source: dict) -> list:
             f"Fetched data for {len(fetch_data)} of {len(filtered_discovery_data)} discovered values from source: {source['name']}"
         )
         return fetch_data
-    except requests.exceptions.Timeout as e:
+    except requests.exceptions.Timeout:
         logger.warning(
             f"Request timed out for source {source['name']} (url={discovery_url})"
         )

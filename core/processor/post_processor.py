@@ -261,7 +261,11 @@ def summarize_c3dc_diagnosis_counts(data: dict, source_config: dict) -> dict:
                 "study_id": study.get("study_id"),
                 "study_name": study.get("study_name"),
                 "dbgap_accession": study.get("dbgap_accession"),
-                "total_participant_count": int(study.get("num_of_participants")),
+                "total_participant_count": (
+                    int(study.get("num_of_participants"))
+                    if study.get("num_of_participants") is not None
+                    else None
+                ),
                 "matching_participant_count": per_study_counts.get(
                     "numberOfParticipants"
                 ),

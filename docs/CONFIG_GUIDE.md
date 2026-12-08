@@ -90,7 +90,6 @@ output:
     index: external_data
     use_ssl: false
     verify_certs: false
-    post_processors: [format_for_ccdi]  # optional
     # username: ${OPENSEARCH_USERNAME}
     # password: ${OPENSEARCH_PASSWORD}
 ```
@@ -175,7 +174,7 @@ match:
 
 `per_match` post-processors on a match-rule source run once per matching entity, on a copy of the source's data, and receive `entity` and `entity_id_key` (no `match_id`).
 
-> The fields in this section are not checked at startup; a missing value surfaces as a runtime error or an empty result.
+> The `match` fields are validated at startup. The fuzzy-matching fields are not; a missing value surfaces as a runtime error or an empty result.
 
 ---
 

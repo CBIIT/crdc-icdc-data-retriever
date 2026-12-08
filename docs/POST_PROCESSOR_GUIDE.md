@@ -26,12 +26,6 @@ sources:
     post_processors:
       per_match: [clean_idc_metadata]
       post_match: [format_image_collection_for_icdc]
-
-output:
-  destination: opensearch
-  config:
-    ...
-    post_processors: [format_for_ccdi]
 ```
 
 ### `post_fetch`
@@ -172,7 +166,7 @@ Uses the `post_fetch` context — reads the target diagnoses from `source_config
 
 - `total_participant_count` covers the whole study; `matching_*` counts cover only participants with a target diagnosis.
 - `matching_diagnoses` lists the study's diagnoses that are in the target list, with C3DC's count suffix (e.g. ` (108)`) removed, sorted.
-- A study with no fetch result has `null` matching counts.
+- A study with no fetch result has `null` matching counts; a study missing `num_of_participants` has a `null` `total_participant_count`.
 
 ---
 
@@ -197,23 +191,6 @@ Reshapes image-collection mappings for ICDC ingestion. Each output document incl
 **Output:** `list[dict]`
 
 Reshapes mappings for ICDC ingestion without image-collection counts. Each output document includes `timestamp`, `clinical_study_designation`, and `CRDCLinks`.
-
----
-
-### `format_for_ccdi`
-**Stage:** output  
-**Input:** `list[dict]` — raw fetched documents  
-**Output:** `list[dict]`
-
-Wraps each raw document in a CCDI-compatible envelope:
-
-```json
-{
-  "timestamp": "2026-03-11T14:00:00.000Z",
-  "repository": "IDC",
-  "data": { "...": "..." }
-}
-```
 
 ---
 
@@ -245,4 +222,3 @@ POST_PROCESSOR_MAP = {
 | `summarize_c3dc_diagnosis_counts` | `post_fetch` | `dict` | `dict` | Builds C3DC totals and per-study counts for the target diagnoses |
 | `format_image_collection_for_icdc` | `post_match` | `list[dict]` | `list[dict]` | Formats image-collection mappings for ICDC, with collection counts |
 | `format_mappings_for_icdc` | `post_match` | `list[dict]` | `list[dict]` | Formats mappings for ICDC (timestamp, study designation, links) |
-| `format_for_ccdi` | output | `list[dict]` | `list[dict]` | Wraps raw documents in a CCDI-compatible envelope |

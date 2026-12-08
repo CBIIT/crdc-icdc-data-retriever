@@ -96,15 +96,7 @@ Each source's `post_match` post-processors (e.g. `format_image_collection_for_ic
 
 ### Raw Fetch Mode
 
-Documents are written as fetched, after any configured output-level `post_processors` are applied. Example output using `format_for_ccdi`:
-
-```json
-{
-  "timestamp": "2026-03-11T14:00:00.000Z",
-  "repository": "IDC",
-  "data": { "...": "..." }
-}
-```
+Documents are written as fetched, after any configured output-level `post_processors` are applied.
 
 ---
 

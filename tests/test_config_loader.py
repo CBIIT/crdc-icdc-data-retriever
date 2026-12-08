@@ -224,6 +224,45 @@ def test_validate_source_post_processors_invalid(valid_config, post_processors, 
         ConfigHandler(config).validate()
 
 
+def test_validate_match_rule(valid_config):
+    config = copy.deepcopy(valid_config)
+    config["sources"][0]["match"] = {
+        "entity_field": "disease_terms",
+        "values": ["Osteosarcoma"],
+    }
+    ConfigHandler(config).validate()
+
+
+@pytest.mark.parametrize(
+    "match, error",
+    [
+        (["disease_terms"], "'match' must be a dictionary"),
+        (
+            {"values": ["Osteosarcoma"]},
+            "'match.entity_field' must be a non-empty string",
+        ),
+        (
+            {"entity_field": " ", "values": ["Osteosarcoma"]},
+            "'match.entity_field' must be a non-empty string",
+        ),
+        ({"entity_field": "disease_terms"}, "'match.values' must be a non-empty list"),
+        (
+            {"entity_field": "disease_terms", "values": []},
+            "'match.values' must be a non-empty list",
+        ),
+        (
+            {"entity_field": "disease_terms", "values": "Osteosarcoma"},
+            "'match.values' must be a non-empty list",
+        ),
+    ],
+)
+def test_validate_match_rule_invalid(valid_config, match, error):
+    config = copy.deepcopy(valid_config)
+    config["sources"][0]["match"] = match
+    with pytest.raises(ValueError, match=error):
+        ConfigHandler(config).validate()
+
+
 def test_validate_deprecated_post_processor_key(valid_config):
     config = copy.deepcopy(valid_config)
     config["sources"][0]["post_processor"] = "clean_idc_metadata"

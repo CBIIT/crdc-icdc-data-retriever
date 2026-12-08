@@ -253,6 +253,23 @@ class ConfigHandler:
                     f"Source '{source_name}': 'fetch' is missing required key(s): {missing}"
                 )
 
+        if "match" in source:
+            match = source["match"]
+            if not isinstance(match, dict):
+                raise ValueError(
+                    f"Source '{source_name}': 'match' must be a dictionary with 'entity_field' and 'values'"
+                )
+            entity_field = match.get("entity_field")
+            if not isinstance(entity_field, str) or not entity_field.strip():
+                raise ValueError(
+                    f"Source '{source_name}': 'match.entity_field' must be a non-empty string"
+                )
+            values = match.get("values")
+            if not isinstance(values, list) or not values:
+                raise ValueError(
+                    f"Source '{source_name}': 'match.values' must be a non-empty list"
+                )
+
         if "post_processor" in source:
             raise ValueError(
                 f"Source '{source_name}': 'post_processor' key is deprecated; use 'post_processors' with {list(VALID_POST_PROCESSOR_STAGES)}"

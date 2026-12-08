@@ -10,7 +10,12 @@ COPY core/ core/
 COPY utils/ utils/
 COPY config/ config/
 
+RUN useradd --no-create-home --uid 10001 appuser \
+    && mkdir logs && chown appuser logs
+
+USER appuser
+
 ENV CONFIG_FILE=config/icdc.yaml
 ENV PYTHONUNBUFFERED=1
 
-CMD ["sh", "-c", "python main.py --config $CONFIG_FILE"]
+CMD ["sh", "-c", "python main.py --config \"$CONFIG_FILE\""]

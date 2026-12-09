@@ -47,8 +47,9 @@ def fetch_from_source(source: dict) -> Optional[Union[list, dict]]:
             )
             return None
 
-        if data is None or data == []:
+        if not data:
             logger.warning(f"No data returned from source: {source_name}")
+            return None
         else:
             if isinstance(data, list):
                 summary = f"items: {len(data)}"

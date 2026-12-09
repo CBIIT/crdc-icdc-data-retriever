@@ -1,17 +1,18 @@
 project: ICDC
 entity_source: ICDC
+entity_id_key: clinical_study_designation
 sources:
   - name: IDC
     type: rest
-    api_base_url: https://api.imaging.datacommons.cancer.gov/v2
+    api_base_url: https://api.imaging.datacommons.cancer.gov/v3
     dataset_base_url: https://portal.imaging.datacommons.cancer.gov/explore/filters/?collection_id={collection_id}
     dataset_base_url_param: collection_id
     endpoint: /collections
-    response_data_key: collections
     match_key: collection_id
     filter_prefix: icdc_
-    post_processor: clean_idc_metadata
-    entity_id_key: clinical_study_designation
+    post_processors:
+      per_match: [clean_idc_metadata]
+      post_match: [format_image_collection_for_icdc]
   - name: TCIA
     type: rest
     api_base_url: https://nbia.cancerimagingarchive.net/nbia-api/services/v4
@@ -24,33 +25,80 @@ sources:
     fetch:
       endpoint_template: /getSeries?format=json&Collection={collection_id}
       key_param: collection_id
-    post_processor: aggregate_tcia_series_data
-    entity_id_key: clinical_study_designation
+    post_processors:
+      per_match: [aggregate_tcia_series_data]
+      post_match: [format_image_collection_for_icdc]
   - name: ICDC
     type: graphql
     api_base_url: https://caninecommons.cancer.gov/v1
     endpoint: /graphql/
-    response_data_key: data.studiesByProgram
+    response_data_key: data
     query: |
       {
-        studiesByProgram {
-            clinical_study_designation
-        }
+        studiesByProgram { clinical_study_designation }
+        diagnosis { disease_term case { study { clinical_study_designation } } }
       }
-    entity_id_key: clinical_study_designation
+    post_processors:
+      post_fetch: [add_disease_terms_to_icdc_studies]
+  - name: C3DC_Osteosarcoma
+    type: graphql
+    api_base_url: https://clinicalcommons.ccdi.cancer.gov/v1
+    endpoint: /graphql/
+    label: Osteosarcoma
+    match:
+      entity_field: disease_terms
+      values: [Osteosarcoma]
+    variables:
+      diagnosis: [
+        "Osteosarcoma, NOS",
+        "Osteosarcoma",
+        "Chondroblastic osteosarcoma",
+        "Telangiectatic osteosarcoma",
+        "Parosteal osteosarcoma",
+        "Periosteal osteosarcoma",
+        "High grade surface osteosarcoma",
+        "Fibroblastic osteosarcoma",
+        "Central osteosarcoma, NOS",
+        "Small cell osteosarcoma"
+      ]
+    discovery:
+      response_data_key: data.studies
+      match_key: dbgap_accession
+      query: |
+        query ($diagnosis: [String]) {
+          totals: searchParticipants(diagnosis: $diagnosis) {
+              numberOfStudies
+              numberOfParticipants
+              numberOfSamples
+              numberOfFiles
+          }
+          studies: studyOverview(diagnosis: $diagnosis, first: 1000) {
+              study_id 
+              dbgap_accession 
+              study_name
+              num_of_participants 
+              diagnosis
+          }
+        }
+    fetch:
+      response_data_key: data.searchParticipants
+      key_param: dbgap_accession
+      query: |
+        query ($diagnosis: [String], $dbgap_accession: [String]) {
+          searchParticipants(diagnosis: $diagnosis, dbgap_accession: $dbgap_accession) {
+            numberOfParticipants
+            numberOfSamples
+            numberOfFiles
+          }
+        }
+    post_processors:
+      post_fetch: [summarize_c3dc_diagnosis_counts]
+      post_match: [format_mappings_for_icdc]
 output:
   destination: opensearch
   config:
     host: ${ES_HOST:-}
     port: ${ES_PORT:-443}
     index: ${OPENSEARCH_INDEX:-external_data}
-    # username: ${OPENSEARCH_USERNAME:-}
-    # password: ${OPENSEARCH_PASSWORD:-}
     use_ssl: true
     verify_certs: true
-    post_processor: format_for_icdc
-# notifications:
-#   destination: sns
-#   config:
-#     topic_arn: ${SNS_TOPIC_ARN}
-#     region: ${SNS_REGION:-us-east-1}

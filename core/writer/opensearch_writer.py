@@ -4,8 +4,8 @@ import logging
 import os
 
 from core.processor.post_processor_registry import (
-    get_post_processor,
-    apply_post_processor,
+    get_post_processors,
+    apply_post_processors,
 )
 
 from opensearchpy import OpenSearch
@@ -52,8 +52,8 @@ class OpenSearchWriter:
         self.use_ssl = self.output_config.get("use_ssl", False)
         self.verify_certs = self.output_config.get("verify_certs", False)
 
-        self.post_processor = get_post_processor(
-            self.output_config.get("post_processor")
+        self.post_processors = get_post_processors(
+            self.output_config.get("post_processors")
         )
         self.username = os.getenv("OPENSEARCH_USERNAME") or self.output_config.get(
             "username"
@@ -156,9 +156,9 @@ class OpenSearchWriter:
                     logger.warning("No valid documents to index.")
                     return {"success": 0, "attempted": 0}
 
-                if self.post_processor:
+                if self.post_processors:
                     pre_post_processor_count = len(valid_docs)
-                    valid_docs = apply_post_processor(self.post_processor, valid_docs)
+                    valid_docs = apply_post_processors(self.post_processors, valid_docs)
                     valid_docs = valid_docs or []
                     skipped_post_processor = pre_post_processor_count - len(valid_docs)
                 else:

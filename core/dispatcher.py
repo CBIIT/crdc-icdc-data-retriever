@@ -39,7 +39,8 @@ def run_dispatcher(config: dict, parallel: bool = False) -> list:
     # apply post-fetch processors
     for source in sources:
         source_name = source.get("name", "<unknown>")
-        if fetched_data.get(source_name) is None:
+        if not fetched_data.get(source_name):
+            fetched_data[source_name] = None
             continue
         post_fetch = get_post_processors(
             source.get("post_processors", {}).get("post_fetch")
@@ -155,14 +156,14 @@ def match_all(
     results = []
 
     for source in sources:
-        name = source.get("name")
-        if name == entity_source_name:
+        source_name = source.get("name")
+        if source_name == entity_source_name:
             continue
 
-        logger.debug(f"Processing source for mapping: {name}")
-        source_data = fetched_data[source["name"]]
+        logger.debug(f"Processing source for mapping: {source_name}")
+        source_data = fetched_data[source_name]
         if source_data is None:
-            logger.warning(f"No data to map for source: {name}")
+            logger.warning(f"No data to map for source: {source_name}")
             continue
 
         per_match = get_post_processors(
@@ -192,12 +193,12 @@ def match_all(
                             entity=entity,
                             entity_id_key=entity_id_key,
                         )
-                    link = {"repository": name, "metadata": metadata}
+                    link = {"repository": source_name, "metadata": metadata}
                     if source.get("dataset_base_url"):
                         link["url"] = source["dataset_base_url"]
                     mappings.append({"entity_id": entity_id, "CRDCLinks": [link]})
                     logger.debug(
-                        f"Matched entity '{entity_id}' on '{entity_field}' for source: {name}"
+                        f"Matched entity '{entity_id}' on '{entity_field}' for source: {source_name}"
                     )
         else:
             mappings = collect_mappings(
@@ -205,7 +206,7 @@ def match_all(
                 matched_source_data=source_data,
                 dataset_base_url=source.get("dataset_base_url"),
                 dataset_base_url_param=source.get("dataset_base_url_param"),
-                repository_name=source["name"],
+                repository_name=source_name,
                 match_key=(
                     source.get("match_key")
                     or source.get("discovery", {}).get("match_key")
@@ -216,13 +217,13 @@ def match_all(
             )
 
         if mappings:
-            logger.info(f"{len(mappings)} mappings created from source: {name}")
+            logger.info(f"{len(mappings)} mappings created from source: {source_name}")
             if post_match:
-                logger.info(f"Applying post-match processors for source: {name}")
+                logger.info(f"Applying post-match processors for source: {source_name}")
             mappings = apply_post_processors(post_match, mappings)
             results.extend(mappings)
         else:
-            logger.info(f"No mappings created from source: {name}")
+            logger.info(f"No mappings created from source: {source_name}")
 
     logger.info(f"Total mappings created: {len(results)}")
 

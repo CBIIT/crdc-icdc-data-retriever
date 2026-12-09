@@ -142,6 +142,11 @@ class ConfigHandler:
                         "Invalid host entry in 'hosts' list: expected non-empty strings"
                     )
 
+        if "post_processor" in config_block:
+            raise ValueError(
+                "'output.config.post_processor' is deprecated; use 'post_processors' with a list of post-processor names"
+            )
+
         if "post_processors" in config_block:
             pp_names = config_block["post_processors"]
             if not isinstance(pp_names, list):

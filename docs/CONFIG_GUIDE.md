@@ -103,7 +103,7 @@ output:
 | `index` | str | **yes** | Index name to write documents to |
 | `use_ssl` | bool | no | Enable SSL on the client connection |
 | `verify_certs` | bool | no | Validate SSL certificates |
-| `post_processors` | list | no | Output-level post-processors applied in order to all documents before writing. This is the only post-processing available to `rest_raw` sources |
+| `post_processors` | list | no | Output-level post-processors applied in order to all documents before writing. This is the only post-processing available to `rest_raw` sources. The old singular `post_processor` key is rejected at startup |
 | `username` | str | no | OpenSearch username (overridden by `OPENSEARCH_USERNAME` env var) |
 | `password` | str | no | OpenSearch password (overridden by `OPENSEARCH_PASSWORD` env var) |
 

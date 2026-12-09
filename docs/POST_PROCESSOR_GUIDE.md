@@ -30,7 +30,7 @@ sources:
 
 ### `post_fetch`
 
-Runs on every source that defines it, including the entity source, and is skipped if the source's fetch failed. For the entity source, the return value becomes the entity list, so it must be a `list[dict]` of entities. For other sources, the return value is what gets fuzzy-matched or, for match-rule sources, attached to each matching entity.
+Runs on every source that defines it, including the entity source. It is skipped if the source's fetch failed or returned no data (`[]` or `{}`); such sources are also skipped during matching. For the entity source, the return value becomes the entity list, so it must be a `list[dict]` of entities. For other sources, the return value is what gets fuzzy-matched or, for match-rule sources, attached to each matching entity.
 
 ### `per_match`
 

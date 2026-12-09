@@ -294,3 +294,12 @@ def test_do_discovery_then_fetch_without_filter_prefix(mock_get, rest_source_dis
     mock_get.side_effect = [discovery_response, fetch_response, fetch_response]
     result = do_discovery_then_fetch(rest_source_discovery)
     assert result == [{"val": 1}, {"val": 2}]
+
+
+@pytest.mark.parametrize("empty", [[], {}])
+@patch("core.fetcher.fetch_direct")
+def test_fetch_from_source_returns_none_for_empty_data(
+    mock_fetch_direct, rest_source, empty
+):
+    mock_fetch_direct.return_value = empty
+    assert fetch_from_source(rest_source) is None

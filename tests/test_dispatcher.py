@@ -226,3 +226,26 @@ def test_run_dispatcher_skips_post_fetch_when_fetch_failed(
 
     assert run_dispatcher(post_fetch_config) == []
     mock_apply.assert_not_called()
+
+
+@patch("core.dispatcher.match_all", return_value=[])
+@patch("core.dispatcher.fetch_all")
+def test_run_dispatcher_nulls_empty_source_data(mock_fetch_all, mock_match_all):
+    from core.dispatcher import run_dispatcher
+
+    config = {
+        "entity_source": "source_A",
+        "entity_id_key": "id",
+        "sources": [{"name": "source_A"}, {"name": "source_B"}, {"name": "source_C"}],
+    }
+    mock_fetch_all.return_value = {
+        "source_A": [{"id": 1}],
+        "source_B": [],
+        "source_C": {},
+    }
+
+    run_dispatcher(config)
+
+    fetched_data = mock_match_all.call_args.args[2]
+    assert fetched_data["source_B"] is None
+    assert fetched_data["source_C"] is None

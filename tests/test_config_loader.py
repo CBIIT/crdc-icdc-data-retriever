@@ -300,3 +300,12 @@ def test_validate_output_post_processors_invalid(valid_config, value, error):
     config["output"]["config"]["post_processors"] = value
     with pytest.raises(ValueError, match=error):
         ConfigHandler(config).validate()
+
+
+def test_validate_deprecated_output_post_processor_key(valid_config):
+    config = copy.deepcopy(valid_config)
+    config["output"]["config"]["post_processor"] = "format_for_ccdi"
+    with pytest.raises(
+        ValueError, match="'output.config.post_processor' is deprecated"
+    ):
+        ConfigHandler(config).validate()
